@@ -45,8 +45,24 @@ assert(logs.some(l=>l.includes('Transfer stub')));
 await page.getByRole('button',{name:'На главную'}).click();
 await page.getByRole('button',{name:'Сканировать QR',exact:true}).click();
 await page.locator('.scanner').waitFor();
+for (const width of [320,390,480]) {
+ await page.setViewportSize({width,height:844});
+ const frame = await page.locator('.viewfinder').boundingBox();
+ assert.ok(Math.abs(frame.width - frame.height) < 1, 'Viewfinder must be square');
+ const buttons = await page.locator('.scanner-footer button').all();
+ assert.equal(buttons.length, 2);
+ const [myQR,gallery] = await Promise.all(buttons.map(button => button.boundingBox()));
+ assert.ok(Math.abs(myQR.width - gallery.width) < 1 && myQR.y === gallery.y, 'Scanner buttons must align');
+ assert.equal(await page.locator('input[type=file]').isVisible(), false);
+}
+await page.setViewportSize({width:390,height:844});
+await page.screenshot({path:join(artifacts, 'scanner.png'), animations:'disabled'});
 await QRCode.toFile(join(artifacts, 'demo-qr.png'),JSON.stringify({recipient:'Кофейня',amount:150,account:'DEMO-TEST',provider:'demo.example',operationId:'ELQR-DEMO',purpose:'Демонстрационный QR-перевод'}));
-await page.locator('input[type=file]').setInputFiles(join(artifacts, 'demo-qr.png'));
+const [fileChooser] = await Promise.all([
+ page.waitForEvent('filechooser'),
+ page.getByRole('button',{name:'Из галереи'}).click(),
+]);
+await fileChooser.setFiles(join(artifacts, 'demo-qr.png'));
 await page.getByRole('heading',{name:'Оплата по QR'}).waitFor();
 assert.equal(await page.getByLabel('Получатель',{exact:true}).inputValue(),'Кофейня');
 assert.equal(await page.getByLabel('Сумма, с',{exact:true}).inputValue(),'150');
@@ -63,11 +79,20 @@ await page.getByRole('button',{name:/Основная 25/}).click();
 await page.getByRole('button',{name:'Продолжить'}).click();
 await page.getByText('Сумма списания').waitFor();
 await page.screenshot({path:join(artifacts, 'review.png'), animations:'disabled'});
+const beforeConfirmation = await page.evaluate(() => Date.now());
 await page.getByRole('button',{name:'Подтвердить перевод'}).click();
 await page.getByRole('heading',{name:'Готово!'}).waitFor();
+const afterConfirmation = await page.evaluate(() => Date.now());
+const timestamp = await page.locator('.result-details time').getAttribute('datetime');
+assert.ok(Date.parse(timestamp) >= beforeConfirmation && Date.parse(timestamp) <= afterConfirmation);
+for (const detail of ['Номер квитанции','Оплачено со счета','Получатель платежа','Итого','Поставщик услуги','Реквизит','Получатель','ID ELQR','Назначение платежа']) {
+ await page.locator('.result-details dt').filter({hasText:new RegExp('^' + detail + '$')}).waitFor({state:'attached'});
+}
+await page.screenshot({path:join(artifacts, 'result-summary.png'), animations:'disabled'});
 await page.getByRole('button',{name:'Развернуть детали'}).click();
 await page.screenshot({path:join(artifacts, 'result.png'), animations:'disabled'});
 await page.getByRole('button',{name:'Посмотреть квитанцию'}).click();
+assert.equal(await page.locator('.receipt-paper time').getAttribute('datetime'), timestamp);
 await page.screenshot({path:join(artifacts, 'receipt.png'), animations:'disabled'});
 await page.getByRole('button',{name:'Отмена'}).click();
 await page.getByRole('button',{name:'На главную'}).click();

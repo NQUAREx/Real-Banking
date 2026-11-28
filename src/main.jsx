@@ -111,17 +111,24 @@ function App() {
   if (confirmation.current || !validAmount(payment.amount, selected)) return;
   if (blocked[selected.id]) return notify('Выбранная карта заблокирована');
   setBusy(true);
-  const operation = {
-   ...payment,
-   id:'DEMO-' + (globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)).slice(0, 12).toUpperCase(),
-   raw:undefined,
-   qr:Boolean(payment.raw),
-   type:payment.raw ? 'Перевод по QR' : 'Перевод',
-   currency:selected.currency, cardId:selected.id, account:'•••• ' + selected.id, date:Date.now(),
-  };
-  console.info('[MBANK] Transfer stub', operation);
   confirmation.current = setTimeout(() => {
    confirmation.current = undefined;
+   const date = Date.now();
+   const transactionId = globalThis.crypto?.randomUUID?.() ?? date.toString(36);
+   const qr = Boolean(payment.raw);
+   const operation = {
+    ...payment,
+    id:'DEMO-' + transactionId.slice(0, 12).toUpperCase(),
+    raw:undefined,
+    qr,
+    type:qr ? 'Перевод по QR' : 'Перевод',
+    paymentRecipient:qr ? 'Демонстрационный QR-шлюз' : undefined,
+    provider:payment.provider || (qr ? 'MBANK · Демо QR' : undefined),
+    operationId:payment.operationId || (qr ? 'DEMO-' + transactionId : undefined),
+    purpose:payment.purpose || (qr ? 'Перевод по QR. Получатель: ' : 'Перевод. Получатель: ') + payment.recipient,
+    currency:selected.currency, cardId:selected.id, account:'•••• ' + selected.id, date,
+   };
+   console.info('[MBANK] Transfer stub', operation);
    setOperations(previous => [operation, ...previous]);
    setBusy(false);
    go('success', {operation, fresh:true}, true);
@@ -222,7 +229,12 @@ function Scanner({onClose,onResult,onMyQR}){
  async function light(){try{const track=stream.current?.getVideoTracks()[0];if(!track?.getCapabilities?.().torch){setError('Вспышка недоступна на этом устройстве');return;}await track.applyConstraints({advanced:[{torch:!torch}]});setTorch(!torch);}catch{setError('Не удалось включить вспышку');}}
  async function changeZoom(v){setZoom(v);try{await stream.current?.getVideoTracks()[0]?.applyConstraints({advanced:[{zoom:Number(v)}]});}catch{setError('Масштабирование не поддерживается');}}
  async function upload(e){const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);try{const {BrowserQRCodeReader}=await import('@zxing/browser');const result=await new BrowserQRCodeReader().decodeFromImageUrl(url);if(!accepted.current){onResult(result.getText());accepted.current=true;}}catch{setError('QR-код не найден. Попробуйте другое изображение.');}finally{URL.revokeObjectURL(url);e.target.value='';}}
- return <div className="scanner screen"><div className="scanner-top"><IconButton label="Вспышка" onClick={light}>{torch?<Zap/>:<ZapOff/>}</IconButton><IconButton label="Закрыть сканер" onClick={onClose}><X/></IconButton></div><div className="scanner-tabs"><button className={tab==='local'?'active':''} onClick={()=>setTab('local')}>В Кыргызстане</button><button className={tab==='abroad'?'active':''} onClick={()=>setTab('abroad')}>За границей</button></div><h2>Наведите камеру<br/>на QR или штрих код</h2><div className="viewfinder"><video ref={video} muted playsInline autoPlay/>{ready&&<div className="scan-line"/>}{!ready&&<div className="camera-message">{error||'Подключаем камеру…'}</div>}</div><div className="zoom"><Minus/><input aria-label="Масштаб камеры" type="range" min={range?.min||1} max={range?.max||1} step={range?.step||0.1} value={zoom} disabled={!range} onChange={e=>changeZoom(e.target.value)}/><Plus/></div>{error&&<div className="scanner-error" role="alert">{error}<button onClick={()=>setRetry(x=>x+1)}>Повторить</button></div>}<div className="cashback">С MPay кэшбек до 10%</div><div className="scanner-footer"><button onClick={onMyQR}>Мой QR <QrCode/></button><button onClick={()=>file.current.click()}>Из галереи <ImageIcon/></button><input ref={file} type="file" accept="image/*" hidden onChange={upload}/></div></div>;
+ return <div className="scanner screen"><div className="scanner-top"><IconButton label="Вспышка" onClick={light}>{torch?<Zap/>:<ZapOff/>}</IconButton><IconButton label="Закрыть сканер" onClick={onClose}><X/></IconButton></div><div className="scanner-tabs"><button className={tab==='local'?'active':''} onClick={()=>setTab('local')}>В Кыргызстане</button><button className={tab==='abroad'?'active':''} onClick={()=>setTab('abroad')}>За границей</button></div><h2>Наведите камеру<br/>на QR или штрих код</h2><div className="viewfinder"><video ref={video} muted playsInline autoPlay/>{ready&&<div className="scan-line"/>}{!ready&&<div className="camera-message">{error||'Подключаем камеру…'}</div>}</div><div className="zoom"><Minus/><input aria-label="Масштаб камеры" type="range" min={range?.min||1} max={range?.max||1} step={range?.step||0.1} value={zoom} disabled={!range} onChange={e=>changeZoom(e.target.value)}/><Plus/></div>{error&&<div className="scanner-error" role="alert">{error}<button onClick={()=>setRetry(x=>x+1)}>Повторить</button></div>}<div className="cashback">С MPay кэшбек до 10%</div><div className="scanner-footer">
+  <button type="button" onClick={onMyQR}>Мой QR <QrCode aria-hidden="true"/></button>
+  <button type="button" onClick={()=>file.current.click()}>Из галереи <ImageIcon aria-hidden="true"/></button>
+ </div>
+ <input ref={file} className="scanner-file-input" type="file" accept="image/*" hidden onChange={upload}/>
+ </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(console.error));

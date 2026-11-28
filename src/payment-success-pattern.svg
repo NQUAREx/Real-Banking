@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="188" viewBox="0 0 360 188" fill="none">
+  <defs>
+    <path id="mark" d="M14 106a12 12 0 0 1-12-12V16a13 13 0 0 1 22-9l34 33a12 12 0 0 1-17 17L26 42v52a12 12 0 0 1-12 12Z"/>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#7c702d" stop-opacity=".12"/>
+      <stop offset=".72" stop-color="#a48c38" stop-opacity=".54"/>
+      <stop offset="1" stop-color="#748047" stop-opacity=".36"/>
+    </linearGradient>
+  </defs>
+  <g stroke-width="1.55" stroke-linejoin="round">
+    <use href="#mark" transform="translate(58 32) scale(.64)" stroke="#454b3c" opacity=".4"/>
+    <use href="#mark" transform="translate(97 -39) scale(.84)" stroke="#32352c" opacity=".55"/>
+    <use href="#mark" transform="translate(160 71) rotate(180) scale(.61)" stroke="#49432e" opacity=".45"/>
+    <use href="#mark" transform="translate(201 129) rotate(180) scale(.77)" stroke="url(#gold)"/>
+    <use href="#mark" transform="translate(204 -56) scale(.91)" stroke="#3a4237" opacity=".55"/>
+    <use href="#mark" transform="translate(237 17) scale(1.18)" stroke="url(#gold)"/>
+    <use href="#mark" transform="translate(354 52) rotate(180) scale(.57)" stroke="#3e4737" opacity=".55"/>
+    <use href="#mark" transform="translate(378 114) rotate(180) scale(.68)" stroke="#53543a" opacity=".52"/>
+    <use href="#mark" transform="translate(115 134) rotate(-12) scale(.49)" stroke="#42493b" opacity=".45"/>
+  </g>
+</svg>

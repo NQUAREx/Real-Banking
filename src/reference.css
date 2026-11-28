@@ -346,26 +346,44 @@ details[open] > summary > svg { transform: rotate(180deg); }
 .flow > .review-totals + .payment-button { margin-top: 15px; }
 
 .transaction-result { padding: 15px 16px 0; }
-.result-back { position: absolute; top: 9px; left: 8px; }
-.result-summary { text-align: center; padding: 16px 0 20px; }
-.result-summary .success-check { width: 66px; height: 66px; margin: 0 auto 14px; color: white; }
-.result-summary h2 { color: var(--green); font-size: 17px; margin: 0 0 6px; }
-.result-summary strong { font-size: 33px; }
-.result-summary p { margin: 7px 0 0; font-size: 15px; font-weight: 700; }
-.result-details { padding: 5px 14px 16px; }
-.result-expanded .result-summary { padding-top: 3px; padding-bottom: 10px; }
-.result-expanded .result-summary strong, .result-expanded .result-summary p { display: none; }
-.detail-handle { display: grid; place-items: center; width: 100%; height: 22px; }
-.result-details header { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 16px; }
-.result-details h3 { font-size: 17px; margin: 0; }
-.result-details header button, .receipt-link, .history-share, .receipt-header { color: var(--green); }
-.receipt-link { display: flex; align-items: center; gap: 7px; padding: 16px 0 0; font-weight: 700; text-align: left; }
-.payment-footer {
- position: sticky;
- bottom: 0;
- padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
- background: var(--canvas);
+.result-back { position: absolute; top: 12px; left: 8px; z-index: 1; color: white; }
+.result-summary {
+ position: relative;
+ flex: none;
+ text-align: center;
+ padding: 42px 0 22px;
+ background: #080808 url('./payment-success-pattern.svg') center top / min(100%, 360px) auto no-repeat;
+ color: #f8f8fa;
 }
+.result-summary .success-check { width: 62px; height: 62px; margin: 0 auto 13px; background: #08d766; color: white; }
+.result-summary h2 { color: #14db67; font-size: 18px; font-weight: 800; line-height: 1.2; margin: 0 0 8px; }
+.result-summary strong { font-size: 36px; font-weight: 800; line-height: 1.12; letter-spacing: -.6px; }
+.result-summary p { margin: 7px 0 0; font-size: 15px; font-weight: 750; }
+.result-details {
+ display: flex;
+ flex-direction: column;
+ flex: 1;
+ min-height: 0;
+ padding: 5px 14px 0;
+ border-radius: 21px 21px 0 0;
+}
+.result-expanded .result-summary { padding-bottom: 10px; }
+.result-expanded .result-summary strong, .result-expanded .result-summary p { display: none; }
+.detail-handle { flex: none; display: grid; place-items: center; width: 100%; height: 22px; }
+.result-details header { flex: none; display: flex; justify-content: space-between; align-items: center; margin: 8px 0 14px; }
+.result-details h3 { font-size: 18px; font-weight: 800; margin: 0; }
+.result-ledger { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 14px; }
+.result-ledger .transaction-rows { font-size: 15px; gap: 13px; line-height: 1.25; }
+.result-ledger .transaction-rows dd { font-weight: 750; }
+.result-details header button, .receipt-link, .history-share, .receipt-header { color: var(--green); }
+.receipt-link { display: flex; align-items: center; gap: 7px; padding: 19px 0 0; font-weight: 700; text-align: left; }
+.payment-footer {
+ flex: none;
+ padding: 8px 13px calc(10px + env(safe-area-inset-bottom));
+ background: var(--surface);
+ border-radius: 0 0 21px 21px;
+}
+.payment-footer .payment-button { border-radius: 19px; font-size: 15px; font-weight: 550; }
 .receipt-header { display: flex; align-items: center; justify-content: space-between; height: 47px; margin-bottom: 10px; font-weight: 650; }
 .receipt-paper { background: #fdfdfd; color: #202728; padding: 21px 18px 54px; min-height: 540px; }
 .receipt-brand { display: flex; justify-content: space-between; align-items: center; color: #008266; margin-bottom: 20px; padding-bottom: 17px; border-bottom: 1px solid #adb7b7; }
@@ -396,12 +414,22 @@ details[open] > summary > svg { transform: rotate(180deg); }
 .scanner-top { padding: 9px 16px 12px; gap: 14px; }
 .scanner-tabs button { font-size: 15px; padding-block: 12px 14px; }
 .scanner h2 { margin: 22px 0 20px; font-size: 18px; font-weight: 700; }
-.scanner .viewfinder { border-width: 4px; border-radius: 32px; }
+.scanner .viewfinder {
+ flex: none;
+ align-self: center;
+ width: 76%;
+ height: auto;
+ margin: 0;
+ border-width: 4px;
+ border-radius: 28px;
+}
+.scanner .viewfinder video { position: absolute; inset: 0; }
+.scanner-file-input[hidden] { display: none; }
 .scanner .zoom { margin-block: 16px; }
-.scanner .cashback { margin: 17px 20px; font-size: 14px; font-weight: 700; }
-.scanner-footer { gap: 12px; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
-.scanner-footer button { padding: 10px 8px; font-size: 14px; }
-.scanner-footer svg { width: 20px; height: 20px; }
+.scanner .cashback { margin: auto 20px 17px; font-size: 14px; font-weight: 700; }
+.scanner-footer { margin-top: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
+.scanner-footer button { min-width: 0; min-height: 44px; gap: 8px; padding: 8px 4px; font-size: 14px; white-space: nowrap; }
+.scanner-footer svg { flex: none; width: 18px; height: 18px; }
 @media (max-width: 360px) {
  .bank-screen, .card-screen, .flow, .receipt-view { padding-inline: 12px; }
  .bank-screen .account-card { min-height: 100px; }
@@ -423,11 +451,13 @@ details[open] > summary > svg { transform: rotate(180deg); }
 .account-thumbnail .mastercard-mark::before, .account-thumbnail .mastercard-mark::after { width: 7px; height: 7px; }
 .amount-entry strong { line-height: 1; }
 .transaction-result {
- min-height: calc(100dvh - env(safe-area-inset-top));
+ height: calc(100dvh - env(safe-area-inset-top));
+ min-height: 460px;
  display: flex;
  flex-direction: column;
 }
-.payment-footer { margin-top: auto; }
+:root[data-theme=dark] .result-details,
+:root[data-theme=dark] .payment-footer { background: #18191d; }
 .detail-handle { touch-action: none; }
 .market-art { position: relative; justify-items: center; min-width: 102px; }
 .market-art b {

@@ -72,8 +72,8 @@ function Field({label, value}) {
 
 function DetailRows({rows}) {
  return <dl className="transaction-rows">
-  {rows.filter(([, value]) => value != null && value !== '').map(([label, value]) =>
-   <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+  {rows.filter(([, value]) => value != null && value !== '').map(([label, value, dateTime]) =>
+   <div key={label}><dt>{label}</dt><dd>{dateTime ? <time dateTime={dateTime}>{value}</time> : value}</dd></div>)}
  </dl>;
 }
 
@@ -104,6 +104,7 @@ function total(amount, currency) {
 }
 
 function transactionRows(operation, receipt = false) {
+ const timestamp = ['Дата и время', dateFormat.format(operation.date), new Date(operation.date).toISOString()];
  const details = [
   ['Поставщик услуги', operation.provider],
   ['Реквизит', operation.reference],
@@ -111,14 +112,15 @@ function transactionRows(operation, receipt = false) {
   ['ID ELQR', operation.operationId],
  ];
  return receipt ? [
-  ['Услуга', operation.type], ...details, ['Дата и время', dateFormat.format(operation.date)],
+  ['Услуга', operation.type], ...details, timestamp,
  ] : [
-  ['Дата и время', dateFormat.format(operation.date)],
+  timestamp,
   ['Номер квитанции', operation.id],
   ['Оплачено со счета', operation.account],
-  ['Получатель', operation.recipient],
+  ['Получатель платежа', operation.paymentRecipient],
+  ...(!operation.qr ? [['Получатель', operation.recipient]] : []),
   ['Итого', total(operation.amount, operation.currency)],
-  ...details.filter(([key]) => key !== 'Получатель'),
+  ...(operation.qr ? details : details.filter(([key]) => key !== 'Получатель')),
   ['Назначение платежа', operation.purpose],
  ];
 }
@@ -169,8 +171,10 @@ export function TransactionResult({operation, fresh, onDone, onReceipt, onBack})
      setExpanded(distance < 0);
     }}><span/></button>
    <header><h3>Детали транзакции</h3><button aria-label="Поделиться" onClick={() => shareReceipt(operation)}><Share size={22}/></button></header>
-   <DetailRows rows={transactionRows(operation)}/>
-   <button className="receipt-link" onClick={onReceipt}><FileText size={18}/> Посмотреть квитанцию</button>
+   <div className="result-ledger">
+    <DetailRows rows={transactionRows(operation)}/>
+    <button className="receipt-link" onClick={onReceipt}><FileText size={18}/> Посмотреть квитанцию</button>
+   </div>
   </section>
   <footer className="payment-footer"><button className="payment-button" onClick={onDone}>{fresh ? 'На главную' : 'Назад'}</button></footer>
  </div>;
