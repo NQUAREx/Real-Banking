@@ -208,7 +208,7 @@ export function OperationHistory({operations, period, setPeriod, onOpen, categor
   const day = inputDate(operation.date);
   return category !== 'income' && (!period || (day >= period.start && day <= period.end));
  });
- const visible = period ? matching : matching.slice(0, 3);
+ const visible = period ? matching : matching.filter((operation, index) => operation.saved || index < 3);
  const groups = new Map();
  for (const operation of visible) {
   const day = dayFormat.format(operation.date);

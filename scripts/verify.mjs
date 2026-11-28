@@ -96,11 +96,36 @@ assert.equal(await page.locator('.receipt-paper time').getAttribute('datetime'),
 await page.screenshot({path:join(artifacts, 'receipt.png'), animations:'disabled'});
 await page.getByRole('button',{name:'Отмена'}).click();
 await page.getByRole('button',{name:'На главную'}).click();
+for (let number = 1; number <= 4; number++) {
+ await page.getByRole('button',{name:'Платежи',exact:true}).click();
+ await page.getByRole('button',{name:'Переводы',exact:true}).click();
+ await page.getByRole('button',{name:'Клиенту MBANK',exact:true}).click();
+ if (number === 4) {
+  await page.getByRole('button',{name:'Откуда'}).click();
+  await page.getByRole('button',{name:/Visa Virtual 1,03/}).click();
+ }
+ await page.getByLabel('Получатель',{exact:true}).fill('Получатель ' + number);
+ await page.getByLabel(/^Сумма,/).fill('1');
+ await page.getByRole('button',{name:'Продолжить'}).click();
+ await page.getByRole('button',{name:'Подтвердить перевод'}).click();
+ await page.getByRole('button',{name:'На главную'}).click();
+}
 await page.reload();
+const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('mbank-demo-operations')));
+assert.deepEqual(saved.map(operation => operation.recipient), ['Получатель 4','Получатель 3','Получатель 2','Получатель 1','Кофейня']);
 await page.getByRole('button',{name:'Мой банк Счета и карты'}).click();
 await page.getByRole('button',{name:'Открыть Основная 8134'}).click();
 await page.getByRole('button',{name:'История операций'}).click();
-await page.getByRole('button',{name:/Перевод по QR Кофейня/}).waitFor();
+await page.getByRole('button',{name:/Перевод по QR Кофейня/}).click();
+assert.equal(await page.locator('.result-details time').getAttribute('datetime'), timestamp);
+await page.goBack();
+assert.equal(await page.getByRole('button',{name:/Перевод Получатель 4/}).count(), 0);
+await page.goBack();
+await page.goBack();
+await page.getByRole('button',{name:'Открыть Visa Virtual 8921'}).click();
+await page.getByRole('button',{name:'История операций'}).click();
+await page.getByRole('button',{name:/Перевод Получатель 4/}).click();
+await page.getByText('•••• 8921',{exact:true}).waitFor();
 assert.deepEqual(errors,[]);
 console.log('PASS: mobile layout, card history, date filter, QR decoding, funding-account selection, confirmation, receipt and persistence');
 console.log(artifacts);

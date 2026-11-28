@@ -19,6 +19,13 @@ const storage = {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Continue in memory. */ }
  },
 };
+const operationsKey = 'mbank-demo-operations';
+const operationLimit = 5;
+
+function recentOperations(operations) {
+ return Array.isArray(operations) ? operations.slice(0, operationLimit) : [];
+}
+
 const defaultFavorite = cards[1].id;
 const defaultTheme = storage.read('mbank-theme', 'dark');
 document.documentElement.dataset.theme = defaultTheme === 'system'
@@ -45,7 +52,7 @@ function App() {
  const [selected, setSelected] = useState(cards[0]);
  const [payment, setPayment] = useState({recipient:'', amount:'', raw:null});
  const [busy, setBusy] = useState(false);
- const [operations, setOperations] = useState(() => storage.read('mbank-demo-operations', []));
+ const [operations, setOperations] = useState(() => recentOperations(storage.read(operationsKey, [])));
  const [period, setPeriod] = useState(null);
  const [toast, setToast] = useState('');
  const timer = useRef();
@@ -101,7 +108,19 @@ function App() {
    worker.removeEventListener('controllerchange', applyUpdate);
   };
  }, []);
- useEffect(() => storage.write('mbank-demo-operations', operations), [operations]);
+ useEffect(() => {
+  const stored = storage.read(operationsKey, []);
+  if (Array.isArray(stored) && stored.length > operationLimit) {
+   storage.write(operationsKey, recentOperations(stored));
+  }
+  function syncOperations(event) {
+   if (event.key === operationsKey || event.key === null) {
+    setOperations(recentOperations(storage.read(operationsKey, [])));
+   }
+  }
+  window.addEventListener('storage', syncOperations);
+  return () => window.removeEventListener('storage', syncOperations);
+ }, []);
  useEffect(() => storage.write('mbank-favorite', favorite), [favorite]);
  useEffect(() => storage.write('mbank-blocked', blocked), [blocked]);
 
@@ -155,7 +174,9 @@ function App() {
     currency:selected.currency, cardId:selected.id, account:'•••• ' + selected.id, date,
    };
    console.info('[MBANK] Transfer stub', operation);
-   setOperations(previous => [operation, ...previous]);
+   const recent = recentOperations([operation, ...recentOperations(storage.read(operationsKey, operations))]);
+   storage.write(operationsKey, recent);
+   setOperations(recent);
    setBusy(false);
    go('success', {operation, fresh:true}, true);
   }, 500);
@@ -179,7 +200,7 @@ function App() {
   bank:'Мой банк', transfer:payment.raw ? 'Перевод по QR' : 'Перевод',
   review:'Подтверждение платежа', card:currentCard.name, history:'История операций', myqr:'Мой QR', mpay:'MPay',
  }[page];
- const historyItems = [...operations, ...demoOperations]
+ const historyItems = [...operations.map(operation => ({...operation, saved:true})), ...demoOperations]
   .filter(item => !route.cardId || item.cardId === route.cardId)
   .sort((first, second) => second.date - first.date);
 
