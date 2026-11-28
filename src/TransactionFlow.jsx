@@ -79,6 +79,14 @@ function DetailRows({rows}) {
 
 export function PaymentReview({payment, card, busy, onConfirm}) {
  const amount = total(payment.amount, card.currency);
+ if (busy) return <div className="transaction-result payment-pending" role="status">
+  <div className="result-summary">
+   <div className="success-check"><span className="payment-progress" aria-hidden="true"/></div>
+   <h2>Платеж обрабатывается</h2>
+   <strong>− {amount}</strong>
+   <p>{payment.raw ? 'Перевод по QR' : 'Перевод'}</p>
+  </div>
+ </div>;
  return <div className="screen flow">
   <AccountRow card={card}/>
   <Field label="Услуга" value={payment.raw ? 'Перевод по QR' : 'Перевод'}/>
@@ -93,8 +101,8 @@ export function PaymentReview({payment, card, busy, onConfirm}) {
    ['Сумма платежа', amount], ['Комиссия', total(0, card.currency)]
   ]}/></section>
   <section className="panel review-totals"><DetailRows rows={[['Сумма списания', amount]]}/></section>
-  <button className="payment-button" disabled={busy} onClick={onConfirm}>
-   {busy ? <><span className="spinner"/> Подтверждаем…</> : 'Подтвердить перевод'}
+  <button className="payment-button" onClick={onConfirm}>
+   Подтвердить перевод
   </button>
  </div>;
 }
@@ -152,7 +160,7 @@ export function shareReceipt(operation) {
 export function TransactionResult({operation, fresh, onDone, onReceipt, onBack}) {
  const [expanded, setExpanded] = useState(false);
  const dragStart = useRef(null);
- return <div className={'screen transaction-result' + (expanded ? ' result-expanded' : '')}>
+ return <div className={'screen transaction-result' + (fresh ? ' payment-completed' : '') + (expanded ? ' result-expanded' : '')}>
   {!fresh && <button className="result-back icon-button" aria-label="Назад" onClick={onBack}><ChevronLeft/></button>}
   <div className="result-summary">
    <div className="success-check"><Check size={38} strokeWidth={4}/></div>

@@ -179,7 +179,7 @@ function App() {
    setOperations(recent);
    setBusy(false);
    go('success', {operation, fresh:true}, true);
-  }, 500);
+  }, 900);
  }
  function showHistory(cardId, category) {
   setPeriod(null);
@@ -205,7 +205,7 @@ function App() {
   .sort((first, second) => second.date - first.date);
 
  return <div className={'app ' + (page === 'scan' ? 'scanner-app' : '')}>
-  {headerTitle && <header className="header app-header">
+  {headerTitle && !busy && <header className="header app-header">
    <IconButton label="Назад" onClick={back} disabled={busy}><ChevronLeft/></IconButton>
    <h1>{headerTitle}</h1><span/>
   </header>}
