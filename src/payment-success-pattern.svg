@@ -3,13 +3,13 @@
     <path id="mark" d="M14 106a12 12 0 0 1-12-12V16a13 13 0 0 1 22-9l34 33a12 12 0 0 1-17 17L26 42v52a12 12 0 0 1-12 12Z"/>
     <linearGradient id="gold" x2="0" y2="1">
       <stop stop-color="#7c702d" stop-opacity=".12"/>
-      <stop offset=".72" stop-color="#a48c38" stop-opacity=".54"/>
-      <stop offset="1" stop-color="#748047" stop-opacity=".36"/>
+      <stop offset=".72" stop-color="#af9541" stop-opacity=".74"/>
+      <stop offset="1" stop-color="#828f51" stop-opacity=".55"/>
     </linearGradient>
   </defs>
-  <g stroke-width="1.55" stroke-linejoin="round">
-    <use href="#mark" transform="translate(58 32) scale(.64)" stroke="#454b3c" opacity=".4"/>
-    <use href="#mark" transform="translate(97 -39) scale(.84)" stroke="#32352c" opacity=".55"/>
+  <g stroke-width="1.9" stroke-linejoin="round">
+    <use href="#mark" transform="translate(58 32) scale(.64)" stroke="#525b46" opacity=".66"/>
+    <use href="#mark" transform="translate(97 -39) scale(.84)" stroke="#404438" opacity=".74"/>
     <use href="#mark" transform="translate(160 71) rotate(180) scale(.61)" stroke="#49432e" opacity=".45"/>
     <use href="#mark" transform="translate(201 129) rotate(180) scale(.77)" stroke="url(#gold)"/>
     <use href="#mark" transform="translate(204 -56) scale(.91)" stroke="#3a4237" opacity=".55"/>

@@ -54,6 +54,7 @@ function App() {
  const preferredCard = cards.find(item => item.id === favorite) || cards[1];
  const orderedCards = [preferredCard, ...cards.filter(item => item.id !== preferredCard.id)];
  const routeRef = useRef(route);
+ const pendingUpdate = useRef(false);
 
  useEffect(() => {
   function pop(event) {
@@ -73,8 +74,33 @@ function App() {
  }, []);
  useEffect(() => {
   routeRef.current = route;
+  if (route.name === 'home' && pendingUpdate.current) window.location.reload();
   window.scrollTo(0, 0);
  }, [route]);
+ useEffect(() => {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  const worker = navigator.serviceWorker;
+  let controller = worker.controller;
+  const registration = worker.register(`${import.meta.env.BASE_URL}sw.js`, {updateViaCache:'none'}).catch(console.error);
+  function checkForUpdate() {
+   if (document.visibilityState === 'visible') {
+    registration.then(current => current?.update()).catch(console.error);
+   }
+  }
+  function applyUpdate() {
+   const previous = controller;
+   controller = worker.controller;
+   if (!previous || !controller || previous === controller) return;
+   pendingUpdate.current = true;
+   if (routeRef.current.name === 'home') window.location.reload();
+  }
+  document.addEventListener('visibilitychange', checkForUpdate);
+  worker.addEventListener('controllerchange', applyUpdate);
+  return () => {
+   document.removeEventListener('visibilitychange', checkForUpdate);
+   worker.removeEventListener('controllerchange', applyUpdate);
+  };
+ }, []);
  useEffect(() => storage.write('mbank-demo-operations', operations), [operations]);
  useEffect(() => storage.write('mbank-favorite', favorite), [favorite]);
  useEffect(() => storage.write('mbank-blocked', blocked), [blocked]);
@@ -237,4 +263,3 @@ function Scanner({onClose,onResult,onMyQR}){
  </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(console.error));
