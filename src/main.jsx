@@ -247,11 +247,85 @@ function MyQR({card}) {
  </div>;
 }
 function Scanner({onClose,onResult,onMyQR}){
- const video=useRef(null),stream=useRef(null),controls=useRef(null),file=useRef(null),reader=useRef(null),accepted=useRef(false);
+ const video=useRef(null),stream=useRef(null),file=useRef(null),accepted=useRef(false);
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[torch,setTorch]=useState(false),[zoom,setZoom]=useState(1),[range,setRange]=useState(null),[tab,setTab]=useState('local'),[retry,setRetry]=useState(0);
- useEffect(()=>{let cancelled=false;accepted.current=false;setReady(false);setError('');reader.current=null;
- const stop=()=>{controls.current?.stop();stream.current?.getTracks().forEach(t=>t.stop());};
- (async()=>{try{const {BrowserQRCodeReader}=await import('@zxing/browser');if(cancelled)return;reader.current=new BrowserQRCodeReader();if(!navigator.mediaDevices?.getUserMedia)throw new Error('Камера доступна по HTTPS. Откройте приложение в Safari или Chrome.');const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(cancelled){s.getTracks().forEach(t=>t.stop());return;}stream.current=s;const caps=s.getVideoTracks()[0].getCapabilities?.()||{};setRange(caps.zoom||null);const c=await reader.current.decodeFromStream(s,video.current,(result)=>{if(result&&!accepted.current&&!cancelled){try{onResult(result.getText());accepted.current=true;stop();}catch(error){setError(error.message);}}});if(cancelled)c.stop();else{controls.current=c;setReady(true);}}catch(e){if(!cancelled)setError(e.name==='NotAllowedError'?'Разрешите доступ к камере в настройках браузера. Можно также выбрать QR из галереи.':e.name==='NotFoundError'?'Камера не найдена. Выберите QR из галереи.':e.message);}})();return()=>{cancelled=true;stop();};},[retry]);
+ useEffect(() => {
+  const preview = video.current;
+  let cancelled = false;
+  let camera;
+  let scanner;
+  let timeout;
+  accepted.current = false;
+  setReady(false);
+  setError('');
+  setTorch(false);
+  setZoom(1);
+  setRange(null);
+
+  function stop() {
+   clearTimeout(timeout);
+   scanner?.stop();
+   camera?.getTracks().forEach(track => track.stop());
+   if (preview.srcObject === camera) preview.srcObject = null;
+   if (stream.current === camera) stream.current = null;
+  }
+
+  async function connect() {
+   try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Откройте приложение в Safari по HTTPS.');
+    camera = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}, audio:false});
+    if (cancelled) return stop();
+    stream.current = camera;
+    const track = camera.getVideoTracks()[0];
+    preview.muted = true;
+    preview.playsInline = true;
+    preview.srcObject = camera;
+    await Promise.race([
+     preview.play(),
+     new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('Камера не начала передавать видео. Нажмите «Повторить».')), 8000);
+     }),
+    ]);
+    clearTimeout(timeout);
+    if (cancelled) return;
+    const {BrowserQRCodeReader} = await import('@zxing/browser');
+    if (cancelled) return;
+    setRange(track.getCapabilities?.()?.zoom || null);
+    track.addEventListener('ended', () => {
+     if (cancelled || accepted.current) return;
+     stop();
+     setReady(false);
+     setError('Камера отключилась. Нажмите «Повторить».');
+    });
+    scanner = new BrowserQRCodeReader().scan(preview, result => {
+     if (!result || accepted.current || cancelled) return;
+     try {
+      onResult(result.getText());
+      accepted.current = true;
+      queueMicrotask(stop);
+     } catch (error) {
+      setError(error.message);
+     }
+    });
+    setReady(true);
+   } catch (error) {
+    stop();
+    if (cancelled) return;
+    const messages = {
+     NotAllowedError:'Разрешите Safari доступ к камере или выберите QR из галереи.',
+     NotFoundError:'Камера не найдена. Выберите QR из галереи.',
+     NotReadableError:'Камера недоступна. Закройте другие приложения с камерой и нажмите «Повторить».',
+    };
+    setError(messages[error?.name] || error?.message || 'Не удалось подключить камеру. Нажмите «Повторить».');
+   }
+  }
+
+  connect();
+  return () => {
+   cancelled = true;
+   stop();
+  };
+ }, [retry]);
  async function light(){try{const track=stream.current?.getVideoTracks()[0];if(!track?.getCapabilities?.().torch){setError('Вспышка недоступна на этом устройстве');return;}await track.applyConstraints({advanced:[{torch:!torch}]});setTorch(!torch);}catch{setError('Не удалось включить вспышку');}}
  async function changeZoom(v){setZoom(v);try{await stream.current?.getVideoTracks()[0]?.applyConstraints({advanced:[{zoom:Number(v)}]});}catch{setError('Масштабирование не поддерживается');}}
  async function upload(e){const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);try{const {BrowserQRCodeReader}=await import('@zxing/browser');const result=await new BrowserQRCodeReader().decodeFromImageUrl(url);if(!accepted.current){onResult(result.getText());accepted.current=true;}}catch{setError('QR-код не найден. Попробуйте другое изображение.');}finally{URL.revokeObjectURL(url);e.target.value='';}}
