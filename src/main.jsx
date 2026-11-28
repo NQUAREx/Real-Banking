@@ -1,54 +1,228 @@
-import React,{useState,useEffect,useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ChevronLeft,ChevronUp,ChevronDown,Star,Home,ArrowUpRight,LayoutGrid,Ellipsis,ScanQrCode,QrCode,X,ZapOff,Zap,Image as ImageIcon,Minus,Plus,Check,ArrowRight,Copy,Smartphone,CreditCard,Globe,ShieldCheck,Download,Volume2} from 'lucide-react';
+import {ChevronLeft, Home, ArrowUpRight, LayoutGrid, Ellipsis, ScanQrCode, QrCode, X, ZapOff, Zap, Image as ImageIcon, Minus, Plus} from 'lucide-react';
 import QRCode from 'qrcode';
-import {cards,money,parseQR,validAmount} from './payment';
+import {cards, parseQR, validAmount} from './payment';
+import {Dashboard, Sections} from './Sections';
+import {BankScreen, CardScreen} from './BankScreens';
+import {OperationHistory, PaymentReview, Receipt, TransactionResult, TransferForm} from './TransactionFlow';
 import './style.css';
-import {Dashboard,Sections} from './Sections';
 import './mbank.css';
-const IconButton=({label,children,...props})=><button className="icon-button" aria-label={label} {...props}>{children}</button>;
-function App(){
- const [section,setSection]=useState('services'),[sectionPath,setSectionPath]=useState([]);
- function openSection(name,path=[]){setSection(name);setSectionPath(path);go('section');}
- const [page,setPage]=useState('home'),[favorite,setFavorite]=useState('8134'),[expanded,setExpanded]=useState(true),[selected,setSelected]=useState(cards[0]),[payment,setPayment]=useState({recipient:'',amount:'',raw:null}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState(null),[toast,setToast]=useState('');
- const timer=useRef();
- useEffect(()=>()=>clearTimeout(timer.current),[]);
- function go(p){setError('');setPage(p);window.scrollTo(0,0);}
- function notify(s){setToast(s);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(''),2500);}
- function scanned(raw){try{const result=parseQR(raw);console.info('[MBANK] QR scanned',result);setPayment(result);setSelected(cards[0]);go('transfer');}catch(e){setError(e.message);}}
- function start(){setPayment({recipient:'',amount:'',raw:null});setSelected(cards[0]);go('transfer');}
- function confirm(){if(busy)return;setBusy(true);console.info('[MBANK] Transfer stub',{...payment,amount:Number(payment.amount.replace(',','.')),cardId:selected.id,currency:selected.currency});setTimeout(()=>{setReceipt({amount:payment.amount,recipient:payment.recipient,currency:selected.currency,date:new Date().toLocaleString('ru-RU')});setBusy(false);go('success');},1100);}
- const isNav=['home','bank','payments','services','more'].includes(page);
- return <div className={'app '+(page==='scan'?'scanner-app':'')}>
- {!['scan','home','section','payments','services','more'].includes(page)&&<header className="header"><IconButton label="Назад" onClick={()=>go(page==='home'?'payments':page==='review'?'transfer':'home')}><ChevronLeft/></IconButton><h1>{{home:'MBANK',bank:'Мой банк',payments:'Платежи',services:'Сервисы',more:'Еще',transfer:'Перевод',review:'Подтверждение',success:'Перевод',card:'Моя карта',myqr:'Мой QR',mpay:'MPay'}[page]}</h1><span/></header>}
- <main className={isNav?'with-nav':''}>
- {page==='home'&&<Dashboard onBank={()=>go('bank')} onOpen={openSection} onScan={()=>go('scan')} onQR={()=>go('myqr')} onTransfer={start}/>}
- {['section','payments','services','more'].includes(page)&&<Sections key={page+section+sectionPath.join('-')} section={page==='section'?section:page} initialPath={page==='section'?sectionPath:[]} onExit={()=>go('home')} onAction={action=>action==='transfer'?start():go(action)}/>}
- {page==='bank'&&<section className="accounts screen"><h2>Счета и карты</h2><button className="account-heading" onClick={()=>setExpanded(!expanded)} aria-expanded={expanded}><span>Мои счета <small>• {cards.length}</small></span>{expanded?<ChevronUp/>:<ChevronDown/>}</button><div className={'card-list '+(!expanded?'collapsed':'')}>{cards.map(c=><article className="account-card" key={c.id}><button className="card-open" aria-label={`Открыть ${c.name} ${c.id}`} onClick={()=>{setSelected(c);go('card');}}/><div className="card-info"><span className="card-name">{c.name}</span><span className="card-number">*{c.id}</span><strong>{money(c.balance).split(',')[0]}<span>,{money(c.balance).split(',')[1]} {c.currency}</span></strong></div><IconButton label={`Основная карта ${c.id}`} onClick={()=>setFavorite(c.id)}><Star className={favorite===c.id?'star active':'star'} fill={favorite===c.id?'currentColor':'none'}/></IconButton><MiniCard card={c}/></article>)}</div></section>}
- {page==='card'&&<div className="screen padded"><div className="big-card"><MiniCard card={selected}/></div><h2>{selected.name}</h2><p className="hint">•••• {selected.id}</p><div className="balance">{money(selected.balance)} {selected.currency}</div><button className="primary" onClick={()=>{setPayment({recipient:'',amount:'',raw:null});go('transfer');}}>Перевести</button><button className="secondary" onClick={()=>go('myqr')}>Мой QR</button><button className="secondary" onClick={()=>openSection('card')}>Настройки карты</button></div>}
- {page==='scan'&&<Scanner onClose={()=>go('home')} onResult={scanned} onMyQR={()=>go('myqr')}/>}
- {page==='myqr'&&<MyQR/>}
- {page==='mpay'&&<div className="mpay-screen screen"><div className="mpay-radar"><img src="./mbank-icon.png" alt="MPay"/></div><p>Поиск пользователей</p><button className="secondary" onClick={()=>{console.info('[MBANK] MPay stub');notify('Тестовый MPay: подключение к терминалу недоступно');}}>Оплатить через MPay</button></div>}
- {page==='transfer'&&<form className="screen padded" onSubmit={e=>{e.preventDefault();if(!payment.recipient.trim()){setError('Укажите получателя');return;}if(!validAmount(payment.amount,selected)){setError('Введите сумму в пределах доступного остатка (до двух знаков после запятой)');return;}go('review');}}><h2>{payment.raw?'Оплата по QR':'Новый перевод'}</h2><label>Откуда<select value={selected.id} onChange={e=>setSelected(cards.find(c=>c.id===e.target.value))}>{cards.map(c=><option value={c.id} key={c.id}>{c.name} • {c.id} — {money(c.balance)} {c.currency}</option>)}</select></label><label>Получатель<input required maxLength={120} placeholder="Имя, телефон или номер карты" value={payment.recipient} onChange={e=>setPayment({...payment,recipient:e.target.value})}/></label>{payment.raw&&<p className="hint qr-data">Данные QR: {payment.reference}</p>}<label>Сумма, {selected.currency}<input className="amount-input" inputMode="decimal" placeholder="0,00" value={payment.amount} onChange={e=>setPayment({...payment,amount:e.target.value})}/></label><p className="hint">Доступно {money(selected.balance)} {selected.currency} · Комиссия 0 {selected.currency}</p>{error&&<p role="alert" className="error">{error}</p>}<button className="primary" type="submit">Продолжить <ArrowRight size={20}/></button><p className="hint centered">Тестовый перевод. Средства не списываются.</p></form>}
- {page==='review'&&<div className="screen padded"><div className="transfer-avatar"><ArrowUpRight/></div><h2 className="centered">Проверьте перевод</h2><div className="transfer-amount">{money(Number(payment.amount.replace(',','.')))} <span>{selected.currency}</span></div><div className="details"><div><span>Получатель</span><strong>{payment.recipient}</strong></div><div><span>Счет списания</span><strong>{selected.name} • {selected.id}</strong></div><div><span>Комиссия</span><strong>0 {selected.currency}</strong></div><div><span>Тип операции</span><strong>{payment.raw?'Оплата по QR':'Перевод'}</strong></div></div><p className="hint centered">Демонстрация: подтверждение отправит данные только в консоль.</p><button className="primary" disabled={busy} onClick={confirm}>{busy?<><span className="spinner"/> Подтверждаем…</>:'Подтвердить перевод'}</button></div>}
- {page==='success'&&receipt&&<div className="screen padded success"><div className="success-check"><Check size={48}/></div><h2>Готово!</h2><p className="hint">Тестовый перевод подтвержден</p><div className="transfer-amount">{money(Number(receipt.amount.replace(',','.')))} <span>{receipt.currency}</span></div><p>{receipt.recipient}</p><p className="hint">{receipt.date}</p><div className="notice">Данные выведены в консоль.<br/>Реального списания не было.</div><button className="primary" onClick={()=>go('home')}>На главную</button><button className="secondary" onClick={start}>Еще перевод</button></div>}
- </main>
- {isNav&&<nav className="bottom-nav" aria-label="Основное меню"><button className={['home','bank'].includes(page)?'current':''} onClick={()=>go('home')}><Home fill={page==='home'?'currentColor':'none'}/><span>Главная</span></button><button className={page==='payments'?'current':''} onClick={()=>go('payments')}><ArrowUpRight className="round-icon"/><span>Платежи</span></button><div className="qr-dock"><button className="voice" aria-label="MPay" onClick={()=>go('mpay')}><img className="mpay-logo" src="./mbank-icon.png" alt="MPay"/></button><button className="scan-button" aria-label="Сканировать QR" onClick={()=>go('scan')}><ScanQrCode/></button></div><button className={page==='services'?'current':''} onClick={()=>go('services')}><LayoutGrid fill="currentColor"/><span>Сервисы</span></button><button className={page==='more'?'current':''} onClick={()=>go('more')}><Ellipsis/><span>Еще</span></button></nav>}
- {toast&&<div className="toast" role="status">{toast}</div>}
+import './reference.css';
+
+const IconButton = ({label, children, ...props}) => <button className="icon-button" aria-label={label} {...props}>{children}</button>;
+const storage = {
+ read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+ },
+ write(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Continue in memory. */ }
+ },
+};
+const defaultFavorite = cards[1].id;
+const defaultTheme = storage.read('mbank-theme', 'dark');
+document.documentElement.dataset.theme = defaultTheme === 'system'
+ ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
+ : defaultTheme;
+
+const demoOperations = [
+ ['180', 'Операции по карте', 'Супермаркеты', 1],
+ ['17', 'Оплата по QR', 'Городской транспорт', 1],
+ ['17', 'Оплата по QR', 'Городской транспорт', 1],
+ ['17', 'Операции по карте', 'Транспорт', 4],
+ ['564,95', 'Операции по карте', 'Супермаркеты', 4],
+].map(([amount, type, recipient, days], index) => ({
+ id:'DEMO-' + (1001 + index), amount, type, recipient, qr:type === 'Оплата по QR',
+ currency:cards[0].currency, account:'•••• ' + cards[0].id, cardId:cards[0].id,
+ date:Date.now() - days * 86400000 - index * 60000,
+}));
+
+function App() {
+ const [route, setRoute] = useState({name:'home'});
+ const [favorite, setFavorite] = useState(() => storage.read('mbank-favorite', defaultFavorite));
+ const [blocked, setBlocked] = useState(() => storage.read('mbank-blocked', {}));
+ const [card, setCard] = useState(cards[0]);
+ const [selected, setSelected] = useState(cards[0]);
+ const [payment, setPayment] = useState({recipient:'', amount:'', raw:null});
+ const [busy, setBusy] = useState(false);
+ const [operations, setOperations] = useState(() => storage.read('mbank-demo-operations', []));
+ const [period, setPeriod] = useState(null);
+ const [toast, setToast] = useState('');
+ const timer = useRef();
+ const confirmation = useRef();
+ const page = route.name;
+ const preferredCard = cards.find(item => item.id === favorite) || cards[1];
+ const orderedCards = [preferredCard, ...cards.filter(item => item.id !== preferredCard.id)];
+ const routeRef = useRef(route);
+
+ useEffect(() => {
+  function pop(event) {
+   if (confirmation.current) {
+    history.pushState(routeRef.current, '');
+    return;
+   }
+   setRoute(event.state?.name ? event.state : {name:'home'});
+  }
+  history.replaceState({name:'home'}, '');
+  window.addEventListener('popstate', pop);
+  return () => {
+   window.removeEventListener('popstate', pop);
+   clearTimeout(timer.current);
+   clearTimeout(confirmation.current);
+  };
+ }, []);
+ useEffect(() => {
+  routeRef.current = route;
+  window.scrollTo(0, 0);
+ }, [route]);
+ useEffect(() => storage.write('mbank-demo-operations', operations), [operations]);
+ useEffect(() => storage.write('mbank-favorite', favorite), [favorite]);
+ useEffect(() => storage.write('mbank-blocked', blocked), [blocked]);
+
+ function go(name, params = {}, replace = false) {
+  const next = {...params, name};
+  history[replace ? 'replaceState' : 'pushState'](next, '');
+  setRoute(next);
+ }
+ function back() {
+  if (!confirmation.current) history.back();
+ }
+ function openSection(section, path = []) {
+  go('section', {section, path});
+ }
+ function notify(message) {
+  setToast(message);
+  clearTimeout(timer.current);
+  timer.current = setTimeout(() => setToast(''), 2500);
+ }
+ function scanned(raw) {
+  const result = parseQR(raw);
+  console.info('[MBANK] QR scanned', result);
+  setPayment(result);
+  setSelected(orderedCards.find(item => item.currency === cards[0].currency && validAmount(result.amount, item) && !blocked[item.id]) || preferredCard);
+  go('transfer');
+ }
+ function start(source = cards[0]) {
+  setPayment({recipient:'', amount:'', raw:null});
+  setSelected(source);
+  go('transfer');
+ }
+ function confirm() {
+  if (confirmation.current || !validAmount(payment.amount, selected)) return;
+  if (blocked[selected.id]) return notify('Выбранная карта заблокирована');
+  setBusy(true);
+  const operation = {
+   ...payment,
+   id:'DEMO-' + (globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)).slice(0, 12).toUpperCase(),
+   raw:undefined,
+   qr:Boolean(payment.raw),
+   type:payment.raw ? 'Перевод по QR' : 'Перевод',
+   currency:selected.currency, cardId:selected.id, account:'•••• ' + selected.id, date:Date.now(),
+  };
+  console.info('[MBANK] Transfer stub', operation);
+  confirmation.current = setTimeout(() => {
+   confirmation.current = undefined;
+   setOperations(previous => [operation, ...previous]);
+   setBusy(false);
+   go('success', {operation, fresh:true}, true);
+  }, 500);
+ }
+ function showHistory(cardId, category) {
+  setPeriod(null);
+  go('history', {cardId, category});
+ }
+ function sectionAction(action) {
+  if (action === 'transfer') start();
+  else if (action.startsWith('history')) showHistory(null, action.split('-')[1]);
+  else go(action);
+ }
+ function openCard(item) {
+  setCard(item);
+  go('card', {cardId:item.id});
+ }
+ const currentCard = cards.find(item => item.id === route.cardId) || card;
+ const tab = ['home', 'bank', 'payments', 'services', 'more'].includes(page);
+ const headerTitle = {
+  bank:'Мой банк', transfer:payment.raw ? 'Перевод по QR' : 'Перевод',
+  review:'Подтверждение платежа', card:currentCard.name, history:'История операций', myqr:'Мой QR', mpay:'MPay',
+ }[page];
+ const historyItems = [...operations, ...demoOperations]
+  .filter(item => !route.cardId || item.cardId === route.cardId)
+  .sort((first, second) => second.date - first.date);
+
+ return <div className={'app ' + (page === 'scan' ? 'scanner-app' : '')}>
+  {headerTitle && <header className="header app-header">
+   <IconButton label="Назад" onClick={back} disabled={busy}><ChevronLeft/></IconButton>
+   <h1>{headerTitle}</h1><span/>
+  </header>}
+  <main className={tab ? 'with-nav' : ''}>
+   {page === 'home' && <Dashboard onBank={() => go('bank')} onOpen={openSection} onScan={() => go('scan')}
+    onQR={() => go('myqr')} onTransfer={() => start()} onMPay={() => go('mpay')}
+    card={orderedCards[0]} showFavorite={favorite !== defaultFavorite} onCard={openCard}/>}
+   {['section', 'payments', 'services', 'more'].includes(page) &&
+    <Sections key={page + route.section + (route.path || []).join('-')} section={page === 'section' ? route.section : page}
+     initialPath={route.path} onExit={back} onAction={sectionAction} onOpenPath={path => go(page, {...route, path})}
+     cardBlocked={blocked[card.id]} onToggleCard={() => setBlocked(previous => ({...previous, [card.id]:!previous[card.id]}))}/>}
+   {page === 'bank' && <BankScreen orderedCards={orderedCards} favorite={favorite} setFavorite={setFavorite}
+    onCard={openCard} onProduct={index => openSection('products', [index])}/>}
+   {page === 'card' && <CardScreen card={currentCard} orderedCards={orderedCards} onCard={item => {
+    setCard(item);
+    go('card', {cardId:item.id}, true);
+   }} favorite={favorite} setFavorite={setFavorite} blocked={Boolean(blocked[currentCard.id])}
+    onHistory={() => showHistory(currentCard.id)} onTransfer={() => start(currentCard)} onPay={() => go('scan')}
+    onTopUp={() => go('myqr', {cardId:currentCard.id})} onSetting={index => openSection('card', [index])}/>}
+   {page === 'scan' && <Scanner onClose={back} onResult={scanned} onMyQR={() => go('myqr')}/>}
+   {page === 'myqr' && <MyQR card={route.cardId ? currentCard : orderedCards[0]}/>}
+   {page === 'mpay' && <div className="mpay-screen screen"><div className="mpay-radar"><img src="./mbank-icon.png" alt="MPay"/></div>
+    <p>Поиск пользователей</p><button className="secondary" onClick={() => notify('Тестовый MPay: подключение к терминалу недоступно')}>Оплатить через MPay</button>
+   </div>}
+   {page === 'transfer' && <TransferForm payment={payment} setPayment={setPayment} selected={selected} setSelected={setSelected}
+    onReview={() => go('review')}/>}
+   {page === 'review' && <PaymentReview payment={payment} card={selected} busy={busy} onConfirm={confirm}/>}
+   {page === 'history' && <OperationHistory operations={historyItems} period={period} setPeriod={setPeriod}
+    category={route.category} onOpen={operation => go('success', {operation})}/>}
+   {page === 'success' && route.operation && <TransactionResult operation={route.operation} fresh={route.fresh}
+    onDone={() => route.fresh ? go('home') : back()} onBack={back}
+    onReceipt={() => go('receipt', {operation:route.operation})}/>}
+   {page === 'receipt' && <Receipt operation={route.operation} onBack={back}/>}
+  </main>
+  {tab && <nav className="bottom-nav" aria-label="Основное меню">
+   <button className={['home', 'bank'].includes(page) ? 'current' : ''} onClick={() => page !== 'home' && go('home')}><Home fill={page === 'home' ? 'currentColor' : 'none'}/><span>Главная</span></button>
+   <button className={page === 'payments' ? 'current' : ''} onClick={() => go('payments')}><ArrowUpRight className="round-icon"/><span>Платежи</span></button>
+   <div className="qr-dock"><button className="voice" aria-label="MPay" onClick={() => go('mpay')}><img className="mpay-logo" src="./mbank-icon.png" alt=""/></button>
+    <button className="scan-button" aria-label="Сканировать QR" onClick={() => go('scan')}><ScanQrCode/></button>
+   </div>
+   <button className={page === 'services' ? 'current' : ''} onClick={() => go('services')}><LayoutGrid fill="currentColor"/><span>Сервисы</span></button>
+   <button className={page === 'more' ? 'current' : ''} onClick={() => go('more')}><Ellipsis/><span>Еще</span></button>
+  </nav>}
+  {toast && <div className="toast" role="status">{toast}</div>}
  </div>;
 }
-function MiniCard({card}){return <div className={'mini-card '+card.color}><span>MBANK</span>{card.color==='teal'?<><div className="card-pattern">▪ ▪<br/> ▪</div><b className="elcard">◆◆<small>ЭЛКАРТ</small></b></>:<b>VISA</b>}</div>}
-function MyQR(){const [src,setSrc]=useState('');useEffect(()=>{QRCode.toDataURL(JSON.stringify({recipient:'MBANK · Демо',account:'DEMO-8134'}),{width:512,margin:2,errorCorrectionLevel:'M'}).then(setSrc);},[]);return <div className="screen padded centered"><h2>Перевод по QR</h2><p className="hint">Покажите код отправителю</p>{src&&<img className="my-qr" src={src} alt="QR-код демонстрационного счета"/>}<p>MBANK · Демо</p><p className="hint">Счет • 8134</p></div>}
+
+function MyQR({card}) {
+ const [src, setSrc] = useState('');
+ useEffect(() => {
+  let active = true;
+  QRCode.toDataURL(JSON.stringify({recipient:'MBANK · Демо', account:'DEMO-' + card.id}), {
+   width:512, margin:2, errorCorrectionLevel:'M',
+  }).then(url => { if (active) setSrc(url); });
+  return () => {active = false;};
+ }, [card.id]);
+ return <div className="screen padded centered"><h2>Перевод по QR</h2><p className="hint">Покажите код отправителю</p>
+  {src && <img className="my-qr" src={src} alt="QR-код демонстрационного счета"/>}
+  <p>{card.name} · Демо</p><p className="hint">Счет • {card.id}</p>
+ </div>;
+}
 function Scanner({onClose,onResult,onMyQR}){
  const video=useRef(null),stream=useRef(null),controls=useRef(null),file=useRef(null),reader=useRef(null),accepted=useRef(false);
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[torch,setTorch]=useState(false),[zoom,setZoom]=useState(1),[range,setRange]=useState(null),[tab,setTab]=useState('local'),[retry,setRetry]=useState(0);
  useEffect(()=>{let cancelled=false;accepted.current=false;setReady(false);setError('');reader.current=null;
  const stop=()=>{controls.current?.stop();stream.current?.getTracks().forEach(t=>t.stop());};
- (async()=>{try{const {BrowserQRCodeReader}=await import('@zxing/browser');if(cancelled)return;reader.current=new BrowserQRCodeReader();if(!navigator.mediaDevices?.getUserMedia)throw new Error('Камера доступна по HTTPS. Откройте приложение в Safari или Chrome.');const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(cancelled){s.getTracks().forEach(t=>t.stop());return;}stream.current=s;const caps=s.getVideoTracks()[0].getCapabilities?.()||{};setRange(caps.zoom||null);const c=await reader.current.decodeFromStream(s,video.current,(result)=>{if(result&&!accepted.current&&!cancelled){accepted.current=true;stop();onResult(result.getText());}});if(cancelled)c.stop();else{controls.current=c;setReady(true);}}catch(e){if(!cancelled)setError(e.name==='NotAllowedError'?'Разрешите доступ к камере в настройках браузера. Можно также выбрать QR из галереи.':e.name==='NotFoundError'?'Камера не найдена. Выберите QR из галереи.':e.message);}})();return()=>{cancelled=true;stop();};},[retry]);
+ (async()=>{try{const {BrowserQRCodeReader}=await import('@zxing/browser');if(cancelled)return;reader.current=new BrowserQRCodeReader();if(!navigator.mediaDevices?.getUserMedia)throw new Error('Камера доступна по HTTPS. Откройте приложение в Safari или Chrome.');const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(cancelled){s.getTracks().forEach(t=>t.stop());return;}stream.current=s;const caps=s.getVideoTracks()[0].getCapabilities?.()||{};setRange(caps.zoom||null);const c=await reader.current.decodeFromStream(s,video.current,(result)=>{if(result&&!accepted.current&&!cancelled){try{onResult(result.getText());accepted.current=true;stop();}catch(error){setError(error.message);}}});if(cancelled)c.stop();else{controls.current=c;setReady(true);}}catch(e){if(!cancelled)setError(e.name==='NotAllowedError'?'Разрешите доступ к камере в настройках браузера. Можно также выбрать QR из галереи.':e.name==='NotFoundError'?'Камера не найдена. Выберите QR из галереи.':e.message);}})();return()=>{cancelled=true;stop();};},[retry]);
  async function light(){try{const track=stream.current?.getVideoTracks()[0];if(!track?.getCapabilities?.().torch){setError('Вспышка недоступна на этом устройстве');return;}await track.applyConstraints({advanced:[{torch:!torch}]});setTorch(!torch);}catch{setError('Не удалось включить вспышку');}}
  async function changeZoom(v){setZoom(v);try{await stream.current?.getVideoTracks()[0]?.applyConstraints({advanced:[{zoom:Number(v)}]});}catch{setError('Масштабирование не поддерживается');}}
- async function upload(e){const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);try{const {BrowserQRCodeReader}=await import('@zxing/browser');const result=await new BrowserQRCodeReader().decodeFromImageUrl(url);if(!accepted.current){accepted.current=true;onResult(result.getText());}}catch{setError('QR-код не найден. Попробуйте другое изображение.');}finally{URL.revokeObjectURL(url);e.target.value='';}}
- return <div className="scanner screen"><div className="scanner-top"><IconButton label="Вспышка" onClick={light}>{torch?<Zap/>:<ZapOff/>}</IconButton><IconButton label="Закрыть сканер" onClick={onClose}><X/></IconButton></div><div className="scanner-tabs"><button className={tab==='local'?'active':''} onClick={()=>setTab('local')}>В Кыргызстане</button><button className={tab==='abroad'?'active':''} onClick={()=>setTab('abroad')}>За границей</button></div><h2>Наведите камеру<br/>на QR или штрих код</h2><div className="viewfinder"><video ref={video} muted playsInline autoPlay/>{ready&&<div className="scan-line"/>}{!ready&&<div className="camera-message">{error||'Подключаем камеру…'}</div>}</div><div className="zoom"><Minus/><input aria-label="Масштаб камеры" type="range" min={range?.min||1} max={range?.max||1} step={range?.step||0.1} value={zoom} disabled={!range} onChange={e=>changeZoom(e.target.value)}/><Plus/></div>{error&&<div className="scanner-error" role="alert">{error}<button onClick={()=>setRetry(x=>x+1)}>Повторить</button></div>}<div className="cashback">С MBANK кэшбек до 10%</div><div className="scanner-footer"><button onClick={onMyQR}>Мой QR <QrCode/></button><button onClick={()=>file.current.click()}>Из галереи <ImageIcon/></button><input ref={file} type="file" accept="image/*" hidden onChange={upload}/></div></div>;
+ async function upload(e){const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);try{const {BrowserQRCodeReader}=await import('@zxing/browser');const result=await new BrowserQRCodeReader().decodeFromImageUrl(url);if(!accepted.current){onResult(result.getText());accepted.current=true;}}catch{setError('QR-код не найден. Попробуйте другое изображение.');}finally{URL.revokeObjectURL(url);e.target.value='';}}
+ return <div className="scanner screen"><div className="scanner-top"><IconButton label="Вспышка" onClick={light}>{torch?<Zap/>:<ZapOff/>}</IconButton><IconButton label="Закрыть сканер" onClick={onClose}><X/></IconButton></div><div className="scanner-tabs"><button className={tab==='local'?'active':''} onClick={()=>setTab('local')}>В Кыргызстане</button><button className={tab==='abroad'?'active':''} onClick={()=>setTab('abroad')}>За границей</button></div><h2>Наведите камеру<br/>на QR или штрих код</h2><div className="viewfinder"><video ref={video} muted playsInline autoPlay/>{ready&&<div className="scan-line"/>}{!ready&&<div className="camera-message">{error||'Подключаем камеру…'}</div>}</div><div className="zoom"><Minus/><input aria-label="Масштаб камеры" type="range" min={range?.min||1} max={range?.max||1} step={range?.step||0.1} value={zoom} disabled={!range} onChange={e=>changeZoom(e.target.value)}/><Plus/></div>{error&&<div className="scanner-error" role="alert">{error}<button onClick={()=>setRetry(x=>x+1)}>Повторить</button></div>}<div className="cashback">С MPay кэшбек до 10%</div><div className="scanner-footer"><button onClick={onMyQR}>Мой QR <QrCode/></button><button onClick={()=>file.current.click()}>Из галереи <ImageIcon/></button><input ref={file} type="file" accept="image/*" hidden onChange={upload}/></div></div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(console.error));
