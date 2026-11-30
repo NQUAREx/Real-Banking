@@ -1,4 +1,4 @@
-const CACHE = 'mbank-v8';
+const CACHE = 'mbank-v9';
 
 self.addEventListener('install', event => {
  event.waitUntil((async () => {

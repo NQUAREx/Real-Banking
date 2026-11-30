@@ -32,18 +32,6 @@ document.documentElement.dataset.theme = defaultTheme === 'system'
  ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
  : defaultTheme;
 
-const demoOperations = [
- ['180', 'Операции по карте', 'Супермаркеты', 1],
- ['17', 'Оплата по QR', 'Городской транспорт', 1],
- ['17', 'Оплата по QR', 'Городской транспорт', 1],
- ['17', 'Операции по карте', 'Транспорт', 4],
- ['564,95', 'Операции по карте', 'Супермаркеты', 4],
-].map(([amount, type, recipient, days], index) => ({
- id:'DEMO-' + (1001 + index), amount, type, recipient, qr:type === 'Оплата по QR',
- currency:cards[0].currency, account:'•••• ' + cards[0].id, cardId:cards[0].id,
- date:Date.now() - days * 86400000 - index * 60000,
-}));
-
 function App() {
  const [route, setRoute] = useState({name:'home'});
  const [favorite, setFavorite] = useState(() => storage.read('mbank-favorite', defaultFavorite));
@@ -163,13 +151,10 @@ function App() {
    const qr = Boolean(payment.raw);
    const operation = {
     ...payment,
-    id:'DEMO-' + transactionId.slice(0, 12).toUpperCase(),
+    id:'P' + transactionId.slice(0, 12).toUpperCase(),
     raw:undefined,
     qr,
     type:qr ? 'Перевод по QR' : 'Перевод',
-    paymentRecipient:qr ? 'Демонстрационный QR-шлюз' : undefined,
-    provider:payment.provider || (qr ? 'MBANK · Демо QR' : undefined),
-    operationId:payment.operationId || (qr ? 'DEMO-' + transactionId : undefined),
     purpose:payment.purpose || (qr ? 'Перевод по QR. Получатель: ' : 'Перевод. Получатель: ') + payment.recipient,
     currency:selected.currency, cardId:selected.id, account:'•••• ' + selected.id, date,
    };
@@ -200,7 +185,7 @@ function App() {
   bank:'Мой банк', transfer:payment.raw ? 'Перевод по QR' : 'Перевод',
   review:'Подтверждение платежа', card:currentCard.name, history:'История операций', myqr:'Мой QR', mpay:'MPay',
  }[page];
- const historyItems = [...operations.map(operation => ({...operation, saved:true})), ...demoOperations]
+ const historyItems = operations
   .filter(item => !route.cardId || item.cardId === route.cardId)
   .sort((first, second) => second.date - first.date);
 
@@ -228,7 +213,7 @@ function App() {
    {page === 'scan' && <Scanner onClose={back} onResult={scanned} onMyQR={() => go('myqr')}/>}
    {page === 'myqr' && <MyQR card={route.cardId ? currentCard : orderedCards[0]}/>}
    {page === 'mpay' && <div className="mpay-screen screen"><div className="mpay-radar"><img src="./mbank-icon.png" alt="MPay"/></div>
-    <p>Поиск пользователей</p><button className="secondary" onClick={() => notify('Тестовый MPay: подключение к терминалу недоступно')}>Оплатить через MPay</button>
+    <p>Поиск пользователей</p><button className="secondary" onClick={() => notify('Подключение к терминалу недоступно')}>Оплатить через MPay</button>
    </div>}
    {page === 'transfer' && <TransferForm payment={payment} setPayment={setPayment} selected={selected} setSelected={setSelected}
     onReview={() => go('review')}/>}
@@ -257,14 +242,14 @@ function MyQR({card}) {
  const [src, setSrc] = useState('');
  useEffect(() => {
   let active = true;
-  QRCode.toDataURL(JSON.stringify({recipient:'MBANK · Демо', account:'DEMO-' + card.id}), {
+  QRCode.toDataURL(JSON.stringify({recipient:'Самир', account:card.id}), {
    width:512, margin:2, errorCorrectionLevel:'M',
   }).then(url => { if (active) setSrc(url); });
   return () => {active = false;};
  }, [card.id]);
  return <div className="screen padded centered"><h2>Перевод по QR</h2><p className="hint">Покажите код отправителю</p>
-  {src && <img className="my-qr" src={src} alt="QR-код демонстрационного счета"/>}
-  <p>{card.name} · Демо</p><p className="hint">Счет • {card.id}</p>
+  {src && <img className="my-qr" src={src} alt="QR-код счета"/>}
+  <p>Самир · {card.name}</p><p className="hint">Счет • {card.id}</p>
  </div>;
 }
 function Scanner({onClose,onResult,onMyQR}){

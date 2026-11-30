@@ -25,11 +25,7 @@ await page.getByRole('button',{name:'Выбрать период'}).click();
 await page.getByRole('dialog',{name:'Период операций'}).getByRole('button',{name:'Показать операции'}).click();
 await page.getByText('Количество операций').waitFor();
 await page.screenshot({path:join(artifacts, 'history.png'), animations:'disabled'});
-await page.getByRole('button',{name:/Оплата по QR Городской транспорт/}).first().click();
-await page.getByRole('button',{name:'Посмотреть квитанцию'}).click();
-await page.getByText('Демонстрационная операция',{exact:false}).waitFor();
-await page.getByRole('button',{name:'Отмена'}).click();
-await page.getByRole('button',{name:'Назад',exact:true}).last().click();
+await page.getByText('За этот период операций нет').waitFor();
 await page.getByRole('heading',{name:'История операций'}).waitFor();
 await page.getByRole('button',{name:'Назад',exact:true}).click();
 await page.getByRole('button',{name:'Назад',exact:true}).click();
@@ -88,7 +84,7 @@ await page.waitForFunction(() => getComputedStyle(document.querySelector('.payme
 const afterConfirmation = await page.evaluate(() => Date.now());
 const timestamp = await page.locator('.result-details time').getAttribute('datetime');
 assert.ok(Date.parse(timestamp) >= beforeConfirmation && Date.parse(timestamp) <= afterConfirmation);
-for (const detail of ['Номер квитанции','Оплачено со счета','Получатель платежа','Итого','Поставщик услуги','Реквизит','Получатель','ID ELQR','Назначение платежа']) {
+for (const detail of ['Номер квитанции','Оплачено со счета','Итого','Поставщик услуги','Реквизит','Получатель','ID ELQR','Назначение платежа']) {
  await page.locator('.result-details dt').filter({hasText:new RegExp('^' + detail + '$')}).waitFor({state:'attached'});
 }
 await page.screenshot({path:join(artifacts, 'result-summary.png'), animations:'disabled'});

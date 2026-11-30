@@ -111,21 +111,24 @@ function total(amount, currency) {
  return money(Number(String(amount).replace(',', '.'))) + ' ' + currency;
 }
 
+function receiptNumber(operation) {
+ return operation.id.replace(/^DEMO-/, 'P');
+}
+
 function transactionRows(operation, receipt = false) {
  const timestamp = ['Дата и время', dateFormat.format(operation.date), new Date(operation.date).toISOString()];
  const details = [
-  ['Поставщик услуги', operation.provider],
+  ['Поставщик услуги', operation.provider === 'MBANK · Демо QR' ? undefined : operation.provider],
   ['Реквизит', operation.reference],
   ['Получатель', operation.recipient],
-  ['ID ELQR', operation.operationId],
+  ['ID ELQR', operation.operationId?.startsWith('DEMO-') ? undefined : operation.operationId],
  ];
  return receipt ? [
   ['Услуга', operation.type], ...details, timestamp,
  ] : [
   timestamp,
-  ['Номер квитанции', operation.id],
+  ['Номер квитанции', receiptNumber(operation)],
   ['Оплачено со счета', operation.account],
-  ['Получатель платежа', operation.paymentRecipient],
   ...(!operation.qr ? [['Получатель', operation.recipient]] : []),
   ['Итого', total(operation.amount, operation.currency)],
   ...(operation.qr ? details : details.filter(([key]) => key !== 'Получатель')),
@@ -152,9 +155,9 @@ async function shareText(title, body, filename) {
 
 export function shareReceipt(operation) {
  const rows = [...transactionRows(operation, true), ['Итого', total(operation.amount, operation.currency)]];
- return shareText('Квитанция MBANK · Демо',
-  ['Квитанция MBANK · Демо', operation.id, ...rows.filter(([, value]) => value)
-   .map(([label, value]) => label + ' — ' + value)].join('\n'), operation.id + '.txt');
+ return shareText('Квитанция MBANK',
+  ['Квитанция MBANK', receiptNumber(operation), ...rows.filter(([, value]) => value)
+   .map(([label, value]) => label + ' — ' + value)].join('\n'), receiptNumber(operation) + '.txt');
 }
 
 export function TransactionResult({operation, fresh, onDone, onReceipt, onBack}) {
@@ -195,11 +198,11 @@ export function Receipt({operation, onBack}) {
    <button aria-label="Поделиться квитанцией" onClick={() => shareReceipt(operation)}><Share size={22}/></button>
   </header>
   <article className="receipt-paper">
-   <div className="receipt-brand"><b><span>M</span>bank</b><small>ДЕМО</small></div>
+   <div className="receipt-brand"><b><span>M</span>bank</b></div>
    <DetailRows rows={transactionRows(operation, true)}/>
    <div className="receipt-total"><strong>Итого</strong><strong>{total(operation.amount, operation.currency)}</strong></div>
-   <div className="receipt-stamp">MBANK<br/>ДЕМО</div>
-   <footer>Квитанция № {operation.id}<br/>Демонстрационная операция</footer>
+   <div className="receipt-stamp">MBANK</div>
+   <footer>Квитанция № {receiptNumber(operation)}<br/>Запись из локальной истории</footer>
   </article>
  </div>;
 }
@@ -216,7 +219,7 @@ export function OperationHistory({operations, period, setPeriod, onOpen, categor
   const day = inputDate(operation.date);
   return category !== 'income' && (!period || (day >= period.start && day <= period.end));
  });
- const visible = period ? matching : matching.filter((operation, index) => operation.saved || index < 3);
+ const visible = matching;
  const groups = new Map();
  for (const operation of visible) {
   const day = dayFormat.format(operation.date);
@@ -231,7 +234,7 @@ export function OperationHistory({operations, period, setPeriod, onOpen, categor
  function exportHistory() {
   const content = matching.map(operation =>
    [dateFormat.format(operation.date), operation.type, total(operation.amount, operation.currency)].join(' — '));
-  return shareText('История операций · Демо', content.join('\n'), 'mbank-demo-history.txt');
+  return shareText('История операций', content.join('\n'), 'mbank-history.txt');
  }
  return <div className="screen flow history-screen">
   <button className="history-share icon-button" aria-label="Поделиться операциями" onClick={exportHistory}><Share size={22}/></button>

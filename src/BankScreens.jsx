@@ -91,7 +91,7 @@ export function CardScreen({card, orderedCards, onCard, favorite, setFavorite, o
   </div>
   <section className="panel card-balance-panel">
    <div className="card-balance-header">
-    <div className="stacked"><small>ДЕМО • {card.id}</small><strong>{money(card.balance)} {card.currency}</strong></div>
+    <div className="stacked"><small>•••• {card.id}</small><strong>{money(card.balance)} {card.currency}</strong></div>
     <Favorite card={card} favorite={favorite} setFavorite={setFavorite}/>
    </div>
    <div className="card-actions">
