@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Check, ChevronLeft, ChevronRight, CreditCard, FileText, ScanQrCode, Share, X} from 'lucide-react';
-import {cards, money, validAmount} from './payment';
+import {money, validAmount} from './payment';
 import {MiniCard} from './BankScreens';
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', {dateStyle: 'short', timeStyle: 'short'});
@@ -31,7 +31,7 @@ export function Sheet({title, children, onClose}) {
  </dialog>;
 }
 
-export function TransferForm({payment, setPayment, selected, setSelected, onReview}) {
+export function TransferForm({cards, payment, setPayment, selected, setSelected, onReview}) {
  const [showAccounts, setShowAccounts] = useState(false);
  const [error, setError] = useState('');
  function submit(event) {

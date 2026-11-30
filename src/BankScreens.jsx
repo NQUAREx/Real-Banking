@@ -56,7 +56,7 @@ export function BankScreen({orderedCards, favorite, setFavorite, onCard, onProdu
  </div>;
 }
 
-export function CardScreen({card, orderedCards, onCard, favorite, setFavorite, onHistory, onTransfer, onPay, onTopUp, onSetting, blocked}) {
+export function CardScreen({card, orderedCards, onCard, favorite, setFavorite, onHistory, onTransfer, onPay, onTopUp, onSetting, onBalance, blocked}) {
  const [reveal, setReveal] = useState(false);
  const swipeStart = useRef(null);
  const position = orderedCards.indexOf(card);
@@ -106,6 +106,7 @@ export function CardScreen({card, orderedCards, onCard, favorite, setFavorite, o
   </section>
   <details className="panel bank-menu" open>
    <summary>Настройки карты <ChevronDown size={18}/></summary>
+   <MenuRow icon={Settings} title="Изменить баланс" onClick={onBalance}/>
    <MenuRow icon={Plus} title="Подписки Visa" onClick={() => onSetting(3)}/>
    <MenuRow icon={Settings} title="Лимиты" onClick={() => onSetting(4)}/>
    <MenuRow icon={CreditCard} title="Visa+" onClick={() => onSetting(5)}/>
@@ -122,4 +123,29 @@ export function CardScreen({card, orderedCards, onCard, favorite, setFavorite, o
    <MenuRow icon={History} title="Мои справки" onClick={() => onSetting(14)}/>
   </details>
  </div>;
+}
+
+export function BalanceSettings({card, onSave}) {
+ const [balance, setBalance] = useState(String(card.balance).replace('.', ','));
+ const [error, setError] = useState('');
+ function submit(event) {
+  event.preventDefault();
+  const value = balance.trim();
+  const cents = Math.round(Number(value.replace(',', '.')) * 100);
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(value) || !Number.isSafeInteger(cents)) {
+   setError('Введите неотрицательную сумму с точностью до двух знаков после запятой');
+   return;
+  }
+  onSave(cents);
+ }
+ return <form className="flow screen" onSubmit={submit}>
+  <label>{card.name} • {card.id} · Баланс, {card.currency}
+   <input inputMode="decimal" value={balance} onChange={event => {
+    setBalance(event.target.value);
+    setError('');
+   }}/>
+  </label>
+  {error && <p className="flow-error" role="alert">{error}</p>}
+  <button className="payment-button">Сохранить</button>
+ </form>;
 }

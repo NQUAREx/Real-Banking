@@ -19,6 +19,10 @@ await page.screenshot({path:join(artifacts, 'accounts.png'),fullPage:true,animat
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 await page.getByRole('button',{name:'Открыть Основная 8134'}).click();
 await page.getByRole('heading',{name:'Основная',exact:true}).waitFor();
+await page.getByRole('button',{name:'Изменить баланс'}).click();
+await page.getByLabel(/Баланс, с/).fill('26000,50');
+await page.getByRole('button',{name:'Сохранить'}).click();
+await page.getByText(/26.000,50 с/).waitFor();
 await page.screenshot({path:join(artifacts, 'card.png'), animations:'disabled'});
 await page.getByRole('button',{name:'История операций'}).click();
 await page.getByRole('button',{name:'Выбрать период'}).click();
@@ -110,7 +114,8 @@ for (let number = 1; number <= 4; number++) {
  await page.getByRole('button',{name:'На главную'}).click();
 }
 await page.reload();
-const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('mbank-demo-operations')));
+const {operations:saved, balances} = await page.evaluate(() => JSON.parse(localStorage.getItem('mbank-ledger')));
+assert.deepEqual(balances, {'8134':2574725, '8921':3});
 assert.deepEqual(saved.map(operation => operation.recipient), ['Получатель 4','Получатель 3','Получатель 2','Получатель 1','Кофейня']);
 await page.getByRole('button',{name:'Мой банк Счета и карты'}).click();
 await page.getByRole('button',{name:'Открыть Основная 8134'}).click();

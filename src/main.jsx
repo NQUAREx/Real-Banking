@@ -2,9 +2,9 @@ import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ChevronLeft, Home, ArrowUpRight, LayoutGrid, Ellipsis, ScanQrCode, QrCode, X, ZapOff, Zap, Image as ImageIcon, Minus, Plus} from 'lucide-react';
 import QRCode from 'qrcode';
-import {cards, parseQR, validAmount} from './payment';
+import {cards as defaultCards, parseQR, validAmount} from './payment';
 import {Dashboard, Sections} from './Sections';
-import {BankScreen, CardScreen} from './BankScreens';
+import {BalanceSettings, BankScreen, CardScreen} from './BankScreens';
 import {OperationHistory, PaymentReview, Receipt, TransactionResult, TransferForm} from './TransactionFlow';
 import './style.css';
 import './mbank.css';
@@ -26,7 +26,14 @@ function recentOperations(operations) {
  return Array.isArray(operations) ? operations.slice(0, operationLimit) : [];
 }
 
-const defaultFavorite = cards[1].id;
+const ledgerKey = 'mbank-ledger';
+function readLedger() {
+ return storage.read(ledgerKey, {
+  balances:{}, operations:recentOperations(storage.read(operationsKey, [])),
+ });
+}
+
+const defaultFavorite = defaultCards[1].id;
 const defaultTheme = storage.read('mbank-theme', 'dark');
 document.documentElement.dataset.theme = defaultTheme === 'system'
  ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
@@ -36,16 +43,20 @@ function App() {
  const [route, setRoute] = useState({name:'home'});
  const [favorite, setFavorite] = useState(() => storage.read('mbank-favorite', defaultFavorite));
  const [blocked, setBlocked] = useState(() => storage.read('mbank-blocked', {}));
- const [card, setCard] = useState(cards[0]);
- const [selected, setSelected] = useState(cards[0]);
+ const [cardId, setCard] = useState(defaultCards[0].id);
+ const [selectedId, setSelectedId] = useState(defaultCards[0].id);
  const [payment, setPayment] = useState({recipient:'', amount:'', raw:null});
  const [busy, setBusy] = useState(false);
- const [operations, setOperations] = useState(() => recentOperations(storage.read(operationsKey, [])));
+ const [ledger, setLedger] = useState(readLedger);
  const [period, setPeriod] = useState(null);
  const [toast, setToast] = useState('');
  const timer = useRef();
  const confirmation = useRef();
  const page = route.name;
+ const cards = defaultCards.map(card => ({...card, balance:(ledger.balances[card.id] ?? Math.round(card.balance * 100)) / 100}));
+ const card = cards.find(item => item.id === cardId) || cards[0];
+ const selected = cards.find(item => item.id === selectedId) || cards[0];
+ const setSelected = item => setSelectedId(item.id);
  const preferredCard = cards.find(item => item.id === favorite) || cards[1];
  const orderedCards = [preferredCard, ...cards.filter(item => item.id !== preferredCard.id)];
  const routeRef = useRef(route);
@@ -97,17 +108,11 @@ function App() {
   };
  }, []);
  useEffect(() => {
-  const stored = storage.read(operationsKey, []);
-  if (Array.isArray(stored) && stored.length > operationLimit) {
-   storage.write(operationsKey, recentOperations(stored));
+  function syncLedger(event) {
+   if (event.key === ledgerKey || event.key === null) setLedger(readLedger());
   }
-  function syncOperations(event) {
-   if (event.key === operationsKey || event.key === null) {
-    setOperations(recentOperations(storage.read(operationsKey, [])));
-   }
-  }
-  window.addEventListener('storage', syncOperations);
-  return () => window.removeEventListener('storage', syncOperations);
+  window.addEventListener('storage', syncLedger);
+  return () => window.removeEventListener('storage', syncLedger);
  }, []);
  useEffect(() => storage.write('mbank-favorite', favorite), [favorite]);
  useEffect(() => storage.write('mbank-blocked', blocked), [blocked]);
@@ -132,7 +137,7 @@ function App() {
   const result = parseQR(raw);
   console.info('[MBANK] QR scanned', result);
   setPayment(result);
-  setSelected(orderedCards.find(item => item.currency === cards[0].currency && validAmount(result.amount, item) && !blocked[item.id]) || preferredCard);
+  setSelected(cards.find(item => item.id === route.cardId) || orderedCards.find(item => item.currency === cards[0].currency && validAmount(result.amount, item) && !blocked[item.id]) || preferredCard);
   go('transfer');
  }
  function start(source = cards[0]) {
@@ -140,12 +145,31 @@ function App() {
   setSelected(source);
   go('transfer');
  }
+ function saveLedger(next) {
+  try {
+   localStorage.setItem(ledgerKey, JSON.stringify(next));
+   setLedger(next);
+   return true;
+  } catch {
+   notify('Не удалось сохранить изменения на устройстве');
+   return false;
+  }
+ }
  function confirm() {
-  if (confirmation.current || !validAmount(payment.amount, selected)) return;
+  if (confirmation.current) return;
+  if (!validAmount(payment.amount, selected)) return notify('Недостаточно средств на карте');
   if (blocked[selected.id]) return notify('Выбранная карта заблокирована');
   setBusy(true);
   confirmation.current = setTimeout(() => {
    confirmation.current = undefined;
+   setBusy(false);
+   const current = readLedger();
+   const balance = current.balances[selected.id] ?? Math.round(defaultCards.find(item => item.id === selected.id).balance * 100);
+   if (!validAmount(payment.amount, {...selected, balance:balance / 100})) {
+    setLedger(current);
+    return notify('Недостаточно средств на карте');
+   }
+   const debit = Math.round(Number(payment.amount.replace(',', '.')) * 100);
    const date = Date.now();
    const transactionId = globalThis.crypto?.randomUUID?.() ?? date.toString(36);
    const qr = Boolean(payment.raw);
@@ -158,11 +182,11 @@ function App() {
     purpose:payment.purpose || (qr ? 'Перевод по QR. Получатель: ' : 'Перевод. Получатель: ') + payment.recipient,
     currency:selected.currency, cardId:selected.id, account:'•••• ' + selected.id, date,
    };
+   if (!saveLedger({
+    balances:{...current.balances, [selected.id]:balance - debit},
+    operations:recentOperations([operation, ...current.operations]),
+   })) return;
    console.info('[MBANK] Transfer stub', operation);
-   const recent = recentOperations([operation, ...recentOperations(storage.read(operationsKey, operations))]);
-   storage.write(operationsKey, recent);
-   setOperations(recent);
-   setBusy(false);
    go('success', {operation, fresh:true}, true);
   }, 900);
  }
@@ -176,16 +200,16 @@ function App() {
   else go(action);
  }
  function openCard(item) {
-  setCard(item);
+  setCard(item.id);
   go('card', {cardId:item.id});
  }
  const currentCard = cards.find(item => item.id === route.cardId) || card;
  const tab = ['home', 'bank', 'payments', 'services', 'more'].includes(page);
  const headerTitle = {
   bank:'Мой банк', transfer:payment.raw ? 'Перевод по QR' : 'Перевод',
-  review:'Подтверждение платежа', card:currentCard.name, history:'История операций', myqr:'Мой QR', mpay:'MPay',
+  review:'Подтверждение платежа', card:currentCard.name, balance:'Изменить баланс', history:'История операций', myqr:'Мой QR', mpay:'MPay',
  }[page];
- const historyItems = operations
+ const historyItems = ledger.operations
   .filter(item => !route.cardId || item.cardId === route.cardId)
   .sort((first, second) => second.date - first.date);
 
@@ -205,17 +229,22 @@ function App() {
    {page === 'bank' && <BankScreen orderedCards={orderedCards} favorite={favorite} setFavorite={setFavorite}
     onCard={openCard} onProduct={index => openSection('products', [index])}/>}
    {page === 'card' && <CardScreen card={currentCard} orderedCards={orderedCards} onCard={item => {
-    setCard(item);
+    setCard(item.id);
     go('card', {cardId:item.id}, true);
    }} favorite={favorite} setFavorite={setFavorite} blocked={Boolean(blocked[currentCard.id])}
-    onHistory={() => showHistory(currentCard.id)} onTransfer={() => start(currentCard)} onPay={() => go('scan')}
+    onHistory={() => showHistory(currentCard.id)} onTransfer={() => start(currentCard)} onPay={() => go('scan', {cardId:currentCard.id})}
+    onBalance={() => go('balance', {cardId:currentCard.id})}
     onTopUp={() => go('myqr', {cardId:currentCard.id})} onSetting={index => openSection('card', [index])}/>}
+   {page === 'balance' && <BalanceSettings card={currentCard} onSave={cents => {
+    const current = readLedger();
+    if (saveLedger({...current, balances:{...current.balances, [currentCard.id]:cents}})) back();
+   }}/>}
    {page === 'scan' && <Scanner onClose={back} onResult={scanned} onMyQR={() => go('myqr')}/>}
    {page === 'myqr' && <MyQR card={route.cardId ? currentCard : orderedCards[0]}/>}
    {page === 'mpay' && <div className="mpay-screen screen"><div className="mpay-radar"><img src="./mbank-icon.png" alt="MPay"/></div>
     <p>Поиск пользователей</p><button className="secondary" onClick={() => notify('Подключение к терминалу недоступно')}>Оплатить через MPay</button>
    </div>}
-   {page === 'transfer' && <TransferForm payment={payment} setPayment={setPayment} selected={selected} setSelected={setSelected}
+   {page === 'transfer' && <TransferForm cards={cards} payment={payment} setPayment={setPayment} selected={selected} setSelected={setSelected}
     onReview={() => go('review')}/>}
    {page === 'review' && <PaymentReview payment={payment} card={selected} busy={busy} onConfirm={confirm}/>}
    {page === 'history' && <OperationHistory operations={historyItems} period={period} setPeriod={setPeriod}
